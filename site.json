@@ -1,0 +1,9 @@
+{
+  "sort": "date",
+  "group_by_year": true,
+  "categories": {
+    "project": "Projects",
+    "note": "Notes",
+    "other": "Other"
+  }
+}

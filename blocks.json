@@ -1,0 +1,27 @@
+{
+  "site": {
+    "categories": {
+      "project": "Projects",
+      "note": "Notes",
+      "other": "Other"
+    },
+    "group_by_year": true
+  },
+  "blocks": [
+    {
+      "id": "2026-12-hello-world",
+      "title": "Hello, world",
+      "summary": "The first block: a folder with a metadata.json and a page of its own. Copy it to start the next one.",
+      "category": "project",
+      "tags": [
+        "example"
+      ],
+      "status": "sample",
+      "date": "2026-12",
+      "order": 100,
+      "cover": null,
+      "link": "blocks/2026-12-hello-world/",
+      "external": false
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+/* Palette and type: replace these first. Everything below reads from them. */
+:root {
+  --paper: #f6f5f1;
+  --ink: #1d1f23;
+  --muted: #62666e;
+  --accent: #2f5d8a;
+  --line: rgba(29, 31, 35, .14);
+  --card: #ffffff;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --wrap: 64rem;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; font: 1rem/1.6 var(--font); color: var(--ink); background: var(--paper); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+img { max-width: 100%; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+.wrap { max-width: var(--wrap); margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+.hero h1 { font-size: clamp(2.2rem, 6vw, 3.4rem); line-height: 1.1; margin: 1rem 0 .6rem; font-weight: 650; letter-spacing: -.01em; }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 40rem; margin: 0 0 2rem; }
+
+/* filters */
+.filters { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 1.5rem; }
+.filters button { font: inherit; font-size: .9rem; padding: .3rem .85rem; border: 1px solid var(--line); border-radius: 999px;
+  background: transparent; color: var(--muted); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+
+/* listing */
+.year { font-size: .95rem; font-weight: 600; color: var(--muted); letter-spacing: .08em; margin: 2rem 0 .8rem;
+  padding-bottom: .4rem; border-bottom: 1px solid var(--line); }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.card { position: relative; display: flex; flex-direction: column; background: var(--card); color: inherit; text-decoration: none;
+  border: 1px solid var(--line); border-radius: 10px; overflow: hidden; transition: transform .15s, box-shadow .15s;
+  animation: rise .35s both; }
+.card:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0, 0, 0, .07); }
+.card .thumb { aspect-ratio: 16 / 9; background: var(--paper); }
+.card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .body { padding: .9rem 1rem 1.1rem; }
+.card .meta { display: flex; gap: .6rem; font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.card .meta .when { margin-left: auto; }
+.card h2 { font-size: 1.15rem; margin: .35rem 0 .3rem; }
+.card p { margin: 0; color: var(--muted); font-size: .95rem; }
+.badge { position: absolute; top: .6rem; right: .6rem; font-size: .75rem; padding: .1rem .5rem; border-radius: 999px;
+  background: var(--ink); color: var(--paper); }
+.meta .badge { position: static; text-transform: none; letter-spacing: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .7rem; }
+.tags span { font-size: .75rem; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 .4rem; }
+.empty { color: var(--muted); }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+
+footer { margin-top: 4rem; padding-top: 1rem; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+
+/* a block's own page (blocks/<id>/index.html links this file too) */
+.article { max-width: 42rem; }
+.article .back { font-size: .95rem; color: var(--muted); text-decoration: none; }
+.article h1 { font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.15; margin: 2rem 0 .6rem; }
+.article h2 { font-size: 1.35rem; margin: 2.4rem 0 .4rem; }
+.article .lede { margin-bottom: 1.5rem; }

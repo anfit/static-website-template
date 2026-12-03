@@ -1,0 +1,20 @@
+# service-infra deployment for the apex domain.
+# Copy to service-infra/deployments/<site>/prod.yaml, then replace <site>, example.org and the port
+# (pick a free loopback port; compare with the other deployments/*/*.yaml).
+name: <site>-prod
+host: prod
+service:
+  user: <site>-prod
+release:
+  source: ${PROJECTS_DIR}/<repo-folder>
+environment:
+  SITE_BIND: 127.0.0.1:5300
+healthcheck:
+  type: http
+  url: http://127.0.0.1:5300/health
+http_proxy:
+  name: <site>-prod
+  domain: example.org
+  upstream: http://127.0.0.1:5300
+  certificate: /etc/letsencrypt/live/example.org/fullchain.pem
+  certificate_key: /etc/letsencrypt/live/example.org/privkey.pem

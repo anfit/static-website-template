@@ -1,0 +1,20 @@
+# Optional: www.example.org answering every request with a 308 to the apex.
+# Copy to service-infra/deployments/<site>/www.yaml next to prod.yaml; use a different free port.
+name: <site>-www-prod
+host: prod
+service:
+  user: <site>-www-prod
+release:
+  source: ${PROJECTS_DIR}/<repo-folder>
+environment:
+  SITE_BIND: 127.0.0.1:5303
+  SITE_REDIRECT_TO: https://example.org
+healthcheck:
+  type: http
+  url: http://127.0.0.1:5303/health
+http_proxy:
+  name: <site>-www-prod
+  domain: www.example.org
+  upstream: http://127.0.0.1:5303
+  certificate: /etc/letsencrypt/live/www.example.org/fullchain.pem
+  certificate_key: /etc/letsencrypt/live/www.example.org/privkey.pem

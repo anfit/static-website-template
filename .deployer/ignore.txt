@@ -1,0 +1,7 @@
+.git/
+.claude/
+.idea/
+.vscode/
+__pycache__/
+tests/
+deploy/
