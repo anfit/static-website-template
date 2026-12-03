@@ -1,40 +1,72 @@
 # static-website-template
 
-A jumpstart for small static sites built from **blocks**: one folder per item (a project, a note,
-a musing), each with a `metadata.json` and a page of its own. `build.py` assembles the folders into
-`blocks.json`; `index.html` renders it as a filterable listing. No framework, no runtime
-dependencies, no build step at request time.
+![The listing page with a few example blocks](docs/listing-light.png)
 
+A starting point for small websites made of **blocks**: one folder per thing, a page per folder,
+and a single listing that ties them together. Clone it, delete the hello-world block, start
+writing. No framework, no npm, no database, nothing on the server waiting for an interesting
+request.
+
+## Why static
+
+Most websites don't need to think. A shelf of personal projects, a page for a one-person
+consultancy, a handful of essays: they change when their owner changes them, a few times a month
+at most, and in between every visitor gets exactly the same page. Building that page again for
+each visit is work done for nobody.
+
+Dynamic sites also come with a bill that arrives later. Every moving part, whether a runtime, a
+plugin, a database or the admin panel nobody remembers adding, is one more thing to keep patched
+and one more door for someone to try. And someone will try. Scanners don't sleep and don't get
+bored, so a flaw that exists gets found eventually. The cheapest bug to fix is the one you never
+wrote the code for.
+
+So the rule here is an old one: keep it simple. **If a page can be static, it should be.**
+
+That doesn't mean giving up on structure. You can still have modular content, validation, rules
+about what goes where and a generated listing. They just move from the moment someone visits to
+the moment you assemble the site. `build.py` does the thinking once, on your machine, checks every
+block and writes plain files. The server's only job is to hand them out. If a block is broken you
+hear about it from the build, not from a visitor.
+
+<p>
+  <img src="docs/listing-dark.png" alt="The same listing in the dark theme" width="64%">
+  <img src="docs/listing-mobile.png" alt="The listing on a phone, filtered to projects" width="32%">
+</p>
+
+## Five minutes to a site
+
+```sh
+git clone --depth 1 https://github.com/anfit/static-website-template.git my-site
+cd my-site && rm -rf .git && git init
+
+python build.py                          # assemble blocks.json
+python -m http.server 8000               # open http://localhost:8000
+python -m unittest discover -s tests     # takes about a second
 ```
-python build.py                          # assemble blocks.json (commit it)
-python -m http.server 8000               # look at it
-python -m unittest discover -s tests     # a second or two
-```
 
-## Start a new site from it
+Then make it yours:
 
-1. Copy the folder (without `.git/`), `git init`, and rename the site in `index.html`
-   (title, description, hero, footer) and in `blocks/*/index.html`.
-2. Set the palette and font at the top of `assets/style.css`.
-3. Set the categories and ordering in `site.json` (below).
-4. Delete or rewrite `blocks/2026-12-hello-world/`, add your own blocks, `python build.py`, commit.
-5. Rewrite `CLAUDE.md` for the site: who it is for, its voice, its palette, what never appears.
-6. Optionally rename `SITE_` in `.deployer/run.sh`, `.deployer/serve.py` and `deploy/*.example`
-   to a site-specific prefix.
+1. Rename the site in `index.html` (title, description, heading, footer).
+2. Pick colours and a font at the top of `assets/style.css`. Each colour has a light and a dark
+   value; everything else follows.
+3. Choose categories and ordering in `site.json`.
+4. Replace `blocks/2026-12-hello-world/` with your own blocks, run `python build.py`, commit.
+5. Rewrite `CLAUDE.md` for the new site if you work with an assistant: who the site is for, how it
+   speaks, what must never appear on it.
 
 ## Blocks
 
-`blocks/YYYY-MM-name/` (lowercase, hyphens) holds a `metadata.json` and an `index.html`, plus
-whatever the page needs:
+A block is a folder named `blocks/YYYY-MM-name/` (lowercase, hyphens) with a `metadata.json`, an
+`index.html`, and whatever else its page needs: images, a PDF, a little demo.
 
 ```json
 {
   "title": "Required",
   "summary": "Required, one or two sentences.",
-  "category": "Required, a key of site.json categories",
+  "category": "Required, one of the keys in site.json",
   "tags": ["optional"],
   "status": "optional badge, e.g. prototype",
-  "date": "YYYY-MM (optional; defaults to the folder prefix)",
+  "date": "YYYY-MM (optional, defaults to the folder prefix)",
   "cover": "cover.jpg (optional, relative to the folder)",
   "link": "optional: another file in the folder, or an https:// URL",
   "order": 100,
@@ -42,61 +74,74 @@ whatever the page needs:
 }
 ```
 
-Folders starting with `_` or `.` are skipped (drafts). Every block needs its own page unless
-`link` points elsewhere: the card links to the page, and the page links onward.
+Folders starting with `_` or `.` are skipped, which makes them good for drafts. Every block gets
+its own page, and the card on the listing links to it. That page is where you explain why the
+thing exists; links to anything elsewhere go at its bottom.
+
+![A block's own page](docs/block-page.png)
 
 ## site.json
 
-```json
+```jsonc
 {
-  "sort": "date",            // "date": newest first, "order": by "order", then name
-  "group_by_year": true,     // year headings in the listing
-  "categories": {"key": "Label shown on cards and filters"}
+  "sort": "date",          // "date": newest first; "order": by each block's "order", then name
+  "group_by_year": true,   // year headings in the listing
+  "categories": {"project": "Projects", "note": "Notes"}   // key -> label on cards and filters
 }
 ```
 
-Filter buttons appear once two or more categories are in use; `#key` in the URL preselects one.
+Filter buttons show up once two or more categories are in use, and `#note` in the address
+preselects one.
 
-## Deploy
+## Deploying
 
-The repository root is the site and can go on any static host as-is. For the VPS:
-`.deployer/` is the vps-deployer contract. `run.sh` refuses to start if `blocks.json` is stale,
-then serves the release on `SITE_BIND` (loopback only) with `/health`, ACME passthrough, no
-directory listings, 404 for dotfiles and source files, explicit content types, and security
-headers (CSP with Trusted Types, no framing, Permissions-Policy, COOP/CORP, HSTS). The CSP allows
-only same-origin scripts; inline `<style>` is allowed for block pages. Add web-font or embed origins
-to `CSP` in `serve.py` when a site needs them. `SITE_REDIRECT_TO` turns an instance
-into a www → apex redirect. Manifests live in `service-infra`; start from `deploy/*.yaml.example`.
+The repository root *is* the site. Drop it on any static host and it works, because
+`blocks.json` is committed.
+
+For a VPS there is a tiny server in `.deployer/`: standard-library Python, loopback only, made to
+sit behind nginx. It is written for [vps-deployer](https://github.com/anfit/vps-deployer) but
+needs nothing from it. `run.sh` refuses to start when `blocks.json` is out of date, then serves
+the files with `/health` for monitoring, no directory listings, and 404 for anything that isn't
+meant for visitors (dotfiles, `build.py`, `metadata.json`, the docs). Set `SITE_REDIRECT_TO` on a
+second instance to send `www` to the bare domain. Example manifests are in `deploy/`.
+
+It also sends the headers a careful site sends: a Content Security Policy with Trusted Types,
+no framing, a Permissions-Policy that turns off the camera and friends, cross-origin isolation
+and HSTS. Scripts must come from the site itself. Inline `<style>` is allowed so a block page can
+carry its own look. If you add web fonts or embeds, add their origins to `CSP` in
+`.deployer/serve.py`, on purpose and one at a time.
+
+There is no CI. The tests run in about a second, so run them before you push.
+
+## The page itself
+
+The HTML, CSS and JavaScript follow the core rules of
+[Modern Web Guidance](https://github.com/GoogleChrome/modern-web-guidance): proper landmarks and
+headings, cards that read well with a screen reader, one set of colour tokens for light and dark,
+respect for the phone's text-size setting, and a single small module script. Everything targets
+features that are Baseline widely available, so there are no polyfills to carry around.
+
+The listing needs JavaScript to draw itself. Each block's own page does not, so every piece of
+content stays reachable without it.
+
+## When static is the wrong answer
+
+Some sites look like a pile of blocks and still aren't static. A private reading library, say,
+where who may read what gets decided on every request, and some of the files must never leave
+the server. That is a job for a small application with a login, not for this template. Use this
+one when every page can be public, can be written once, and the only thing to assemble is the
+listing.
+
+## What's where
 
 ```
-vps-deployer doctor .
-```
-
-There is no CI: run the tests locally before pushing.
-
-## Web standards
-
-HTML, CSS and JS follow Modern Web Guidance (Claude Code plugin `modern-web-guidance@googlechrome`): semantic landmarks,
-accessible cards, light and dark themes from one set of tokens, OS text scaling, logical
-properties, and a deferred module script. Target: Baseline widely available, no polyfills.
-
-## When this is the wrong template
-
-Some sites look like a pile of blocks and still are not static: private content, decisions
-about who may read what on every request, files that must never leave the server. That is a
-small application, not a static listing. Reach for this template when every page can be
-public, can be written once, and the only assembly is the listing; when content needs access
-control or per-request views, start from a server instead.
-
-## Layout
-
-```
-index.html, assets/        the listing page (style.css, app.js)
-blocks/YYYY-MM-name/       one folder per block: metadata.json, index.html, files
-site.json                  categories and ordering
-blocks.json                generated by build.py, committed
-build.py                   assembler / validator (stdlib only)
-.deployer/                 vps-deployer contract: run.sh, serve.py, expect.yaml, ignore.txt
-deploy/                    service-infra manifest examples (not shipped)
-tests/                     stdlib unittest (not shipped)
+index.html, assets/      the listing page: style.css, app.js
+blocks/YYYY-MM-name/     one folder per block: metadata.json, index.html, files
+site.json                categories and ordering
+blocks.json              written by build.py, committed
+build.py                 assembles and validates blocks (standard library only)
+.deployer/               run.sh, serve.py and the deploy contract
+deploy/                  example deployment manifests (not shipped)
+docs/                    the screenshots in this README (not shipped)
+tests/                   unittest, about a second (not shipped)
 ```
