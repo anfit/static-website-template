@@ -62,7 +62,10 @@ Filter buttons appear once two or more categories are in use; `#key` in the URL 
 The repository root is the site and can go on any static host as-is. For the VPS:
 `.deployer/` is the vps-deployer contract. `run.sh` refuses to start if `blocks.json` is stale,
 then serves the release on `SITE_BIND` (loopback only) with `/health`, ACME passthrough, no
-directory listings, and 404 for dotfiles and source files. `SITE_REDIRECT_TO` turns an instance
+directory listings, 404 for dotfiles and source files, explicit content types, and security
+headers (CSP with Trusted Types, no framing, Permissions-Policy, COOP/CORP, HSTS). The CSP allows
+only same-origin scripts; inline `<style>` is allowed for block pages. Add web-font or embed origins
+to `CSP` in `serve.py` when a site needs them. `SITE_REDIRECT_TO` turns an instance
 into a www → apex redirect. Manifests live in `service-infra`; start from `deploy/*.yaml.example`.
 
 ```
@@ -70,6 +73,12 @@ vps-deployer doctor .
 ```
 
 There is no CI: run the tests locally before pushing.
+
+## Web standards
+
+HTML, CSS and JS follow Modern Web Guidance (Claude Code plugin `modern-web-guidance@googlechrome`): semantic landmarks,
+accessible cards, light and dark themes from one set of tokens, OS text scaling, logical
+properties, and a deferred module script. Target: Baseline widely available, no polyfills.
 
 ## When this is the wrong template
 

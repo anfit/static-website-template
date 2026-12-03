@@ -106,6 +106,21 @@ class Server(unittest.TestCase):
             with self.subTest(path):
                 self.assertEqual(self.status(path), 200)
 
+    def test_headers(self):
+        r = urllib.request.urlopen(self.base + "/")
+        for name in ("Content-Security-Policy", "X-Frame-Options", "X-Content-Type-Options", "Referrer-Policy",
+                     "Permissions-Policy", "Cross-Origin-Opener-Policy", "Cross-Origin-Resource-Policy"):
+            with self.subTest(name):
+                self.assertTrue(r.headers.get(name), name)
+        self.assertIn("frame-ancestors 'none'", r.headers["Content-Security-Policy"])
+
+    def test_content_types(self):
+        # module scripts and nosniff need exact types, whatever the host's mimetypes registry says
+        for path, ctype in (("/assets/app.js", "text/javascript"), ("/assets/style.css", "text/css"),
+                            ("/blocks.json", "application/json"), ("/", "text/html")):
+            with self.subTest(path):
+                self.assertTrue(urllib.request.urlopen(self.base + path).headers["Content-Type"].startswith(ctype))
+
     def test_hidden(self):
         for path in ("/build.py", "/README.md", "/CLAUDE.md", "/site.json", "/.git/HEAD", "/.deployer/serve.py",
                      "/blocks/2026-12-hello-world/metadata.json", "/blocks/"):

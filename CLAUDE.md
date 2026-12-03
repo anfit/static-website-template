@@ -8,6 +8,15 @@ a new site, rewrite this file for that site: audience, voice, palette, what must
 - Categories and ordering live only in `site.json`; the page reads labels from `blocks.json`.
 - Stdlib-only Python >= 3.9 (it runs under `python3 -I` on the host): no third-party imports,
   no 3.10+ syntax. No JS framework, no bundler.
+- **Web code follows Modern Web Guidance** (plugin `modern-web-guidance@googlechrome`, local copy in
+  `C:\tools\modern-web-guidance`): search and retrieve the relevant guide before writing HTML, CSS or
+  client-side JS. In particular: landmarks and one `<h1>`, headings that never skip, lists for lists,
+  link on the card title (not the whole card), text via `textContent` only, `rem` and logical
+  properties, tokens through `light-dark()`, no global `*` resets, no inline handlers.
+- **Browser support:** Baseline widely available without fallbacks. Newer features only as
+  progressive enhancement that degrades to a working page.
+- Response headers (CSP with Trusted Types, framing, permissions, HSTS) live in `.deployer/serve.py`.
+  Loosen the CSP per need and on purpose (web fonts, embeds); never add `'unsafe-inline'` to scripts.
 - Tests: `python -m unittest discover -s tests`, kept to a second or two. No GitHub Actions.
 - Deployed with vps-deployer; `.deployer/` is the contract (`vps-deployer doctor .`), manifests
   live in `service-infra` (examples in `deploy/`).
