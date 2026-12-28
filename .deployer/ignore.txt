@@ -2,6 +2,7 @@
 .claude/
 .idea/
 .vscode/
+.impeccable/
 __pycache__/
 tests/
 deploy/
