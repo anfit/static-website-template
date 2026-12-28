@@ -70,7 +70,8 @@ A block is a folder named `blocks/YYYY-MM-name/` (lowercase, hyphens) with a `me
   "cover": "cover.jpg (optional, relative to the folder)",
   "link": "optional: another file in the folder, or an https:// URL",
   "order": 100,
-  "hidden": false
+  "hidden": false,
+  "downloads": ["optional: files of other types to publish, e.g. data.csv"]
 }
 ```
 
@@ -96,13 +97,16 @@ preselects one.
 ## Deploying
 
 The repository root *is* the site. Drop it on any static host and it works, because
-`blocks.json` is committed.
+`blocks.json` is committed. Such a host publishes everything in the folder, though, including
+`CLAUDE.md` and hidden blocks, so leave out whatever visitors shouldn't read.
 
 For a VPS there is a tiny server in `.deployer/`: standard-library Python, loopback only, made to
 sit behind nginx. It is written for [vps-deployer](https://github.com/anfit/vps-deployer) but
-needs nothing from it. `run.sh` refuses to start when `blocks.json` is out of date, then serves
-the files with `/health` for monitoring, no directory listings, and 404 for anything that isn't
-meant for visitors (dotfiles, `build.py`, `metadata.json`, the docs). Set `SITE_REDIRECT_TO` on a
+needs nothing from it. `run.sh` refuses to start when `blocks.json` is out of date, then copies
+the public files (the page, the listing, `assets/` and the listed blocks) into a temporary folder and
+serves only that, with `/health` for monitoring and no directory listings. Web pages, scripts, images,
+fonts, PDFs and video are copied; any other file type must be the block's `link` or be named in its
+`downloads`. Hidden blocks, drafts and everything else in the repository are never published. Set `SITE_REDIRECT_TO` on a
 second instance to send `www` to the bare domain. Example manifests are in `deploy/`.
 
 It also sends the headers a careful site sends: a Content Security Policy with Trusted Types,

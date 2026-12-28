@@ -1,18 +1,59 @@
 """Minimal read-only static file server for the release directory (loopback only).
 
-Serves the repository root as-is: /health for the healthcheck, the host certbot webroot for
-ACME challenges, 404 for dotfiles, source files and directory listings. With SITE_REDIRECT_TO set
+At startup copies the public files into a temporary webroot (see publish) and serves only that:
+nothing else in the repository can be requested. Also answers /health for the healthcheck and the
+host certbot webroot for ACME challenges. With SITE_REDIRECT_TO set
 it answers everything else with a 308 (use it for www -> apex). Stdlib only, Python >= 3.9.
 """
+import json
 import os
+import shutil
+import signal
 import sys
+import tempfile
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 
-ROOT = os.path.realpath(os.path.join(os.path.dirname(__file__), ".."))
+ROOT = Path(__file__).resolve().parent.parent
 REDIRECT_TO = os.environ.get("SITE_REDIRECT_TO", "").rstrip("/")  # when set, answer everything with a 308 (www -> apex)
 ACME_DIR = "/var/www/html/.well-known/acme-challenge"  # host-managed certbot webroot
 ACME_PREFIX = "/.well-known/acme-challenge/"
-HIDDEN_FILES = {"build.py", "CLAUDE.md", "README.md", "metadata.json", "site.json"}
+PUBLIC_FILES = ("index.html", "blocks.json")
+OPTIONAL_FILES = ("robots.txt", "favicon.ico")
+PUBLIC_TYPES = {".html", ".css", ".js", ".mjs", ".png", ".jpg", ".jpeg", ".webp", ".avif", ".gif", ".svg", ".ico",
+                ".woff2", ".pdf", ".mp4", ".webm"}
+
+
+def publish(root, destination):
+    """Copy what visitors may see into an empty webroot; the server never touches the repository itself.
+
+    That is the page, the listing, assets/ and the listed blocks, limited to PUBLIC_TYPES. Any other file type has to be
+    the block's "link" or be named in its "downloads". Hidden blocks and dot or underscore names stay out.
+    """
+    root = root.resolve()
+    files = {Path(name) for name in PUBLIC_FILES} | {Path(name) for name in OPTIONAL_FILES if (root / name).is_file()}
+    folders = [Path("assets")]
+    for item in json.loads((root / "blocks.json").read_text(encoding="utf-8"))["blocks"]:
+        folder = Path("blocks") / item["id"]
+        folders.append(folder)
+        metadata = json.loads((root / folder / "metadata.json").read_text(encoding="utf-8"))
+        files.update(folder / name for name in metadata.get("downloads", []))
+        if not item["external"] and (root / item["link"]).is_file():
+            files.add(Path(item["link"]))
+    for folder in folders:
+        for file in (root / folder).rglob("*"):
+            if file.is_file() and file.suffix.lower() in PUBLIC_TYPES:
+                path = file.relative_to(root)
+                if not any(part.startswith((".", "_")) for part in path.parts):
+                    files.add(path)
+    for path in sorted(files):
+        source = root / path
+        if ".." in path.parts or source.resolve() != source:  # no way out of the folder, no symlinks
+            raise ValueError(f"not a publishable path: {path}")
+        target = destination / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source, target)
+
 
 # Response headers on every answer. Loosen CSP deliberately and per need (e.g. add
 # https://fonts.googleapis.com to style-src and https://fonts.gstatic.com to font-src for web fonts).
@@ -54,8 +95,10 @@ class Handler(SimpleHTTPRequestHandler):
     sys_version = ""
     extensions_map = {**SimpleHTTPRequestHandler.extensions_map, **TYPES}
 
+    public_root = None  # set before serving: the webroot filled by publish()
+
     def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=ROOT, **kwargs)
+        super().__init__(*args, directory=str(self.public_root), **kwargs)
 
     def _allowed(self):
         path = self.path.split("?", 1)[0].split("#", 1)[0]
@@ -64,7 +107,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path.startswith(ACME_PREFIX):
             return "acme" if "/" not in path[len(ACME_PREFIX):] and ".." not in path else None
         parts = [p for p in path.split("/") if p]
-        if any(p.startswith(".") for p in parts) or (parts and parts[-1] in HIDDEN_FILES):
+        if any(p.startswith(".") for p in parts):
             return None
         return "file"
 
@@ -91,7 +134,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.directory = ACME_DIR
             self.path = "/" + self.path[len(ACME_PREFIX):]
         else:
-            self.directory = ROOT
+            self.directory = str(self.public_root)
         return (super().do_HEAD if head else super().do_GET)()
 
     def do_GET(self):
@@ -122,4 +165,8 @@ class Handler(SimpleHTTPRequestHandler):
 
 if __name__ == "__main__":
     host, port = sys.argv[1].rsplit(":", 1)
-    ThreadingHTTPServer((host, int(port)), Handler).serve_forever()
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # so a service stop also removes the webroot
+    with tempfile.TemporaryDirectory(prefix="site-public-") as public:
+        Handler.public_root = Path(public)
+        publish(ROOT, Handler.public_root)
+        ThreadingHTTPServer((host, int(port)), Handler).serve_forever()

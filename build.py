@@ -52,6 +52,13 @@ def load(folder: Path, categories):
         raise ValueError(f"{folder.name}: cover '{cover}' not found")
 
     base = f"{BLOCKS_DIR}/{folder.name}/"
+    downloads = meta.get("downloads", [])
+    if not isinstance(downloads, list):
+        raise ValueError(f"{folder.name}: 'downloads' must be a list of file names")
+    for name in downloads:
+        if not isinstance(name, str) or ".." in Path(name).parts or not (folder / name).is_file() or Path(name).is_absolute():
+            raise ValueError(f"{folder.name}: download '{name}' not found in the folder")
+
     link = meta.get("link") or base
     if not link.startswith(("https://", "http://", base)):
         if not (folder / link).exists():

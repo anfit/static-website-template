@@ -74,6 +74,13 @@ class Validation(unittest.TestCase):
                 self.assertNotEqual(self.run_build().returncode, 0)
                 shutil.rmtree(self.tmp / "blocks" / name)
 
+    def test_downloads_must_be_files_in_the_folder(self):
+        for i, name in enumerate(("missing.md", "../../build.py", str(ROOT / "build.py"))):
+            with self.subTest(name):
+                self.block("2026-01-d%d" % i, {"title": "A", "summary": "s", "category": "note", "downloads": [name]})
+                self.assertIn("download", self.run_build().stderr)
+                shutil.rmtree(self.tmp / "blocks" / ("2026-01-d%d" % i))
+
     def test_block_without_page_is_rejected(self):
         self.block("2026-01-a", {"title": "A", "summary": "s", "category": "note"}, page=False)
         self.assertIn("no index.html", self.run_build().stderr)
@@ -85,6 +92,9 @@ class Server(unittest.TestCase):
         import serve
         from http.server import ThreadingHTTPServer
 
+        cls.public = tempfile.TemporaryDirectory()
+        serve.Handler.public_root = Path(cls.public.name)
+        serve.publish(ROOT, serve.Handler.public_root)
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), serve.Handler)
         cls.httpd.RequestHandlerClass.log_message = lambda *a: None
         cls.base = "http://127.0.0.1:%d" % cls.httpd.server_address[1]
@@ -94,11 +104,14 @@ class Server(unittest.TestCase):
     def tearDownClass(cls):
         cls.httpd.shutdown()
         cls.httpd.server_close()
+        cls.public.cleanup()
 
     def status(self, path):
         try:
-            return urllib.request.urlopen(self.base + path).status
+            with urllib.request.urlopen(self.base + path) as r:
+                return r.status
         except urllib.error.HTTPError as e:
+            e.close()
             return e.code
 
     def test_public(self):
@@ -124,8 +137,33 @@ class Server(unittest.TestCase):
     def test_hidden(self):
         for path in ("/build.py", "/README.md", "/CLAUDE.md", "/site.json", "/.git/HEAD", "/.deployer/serve.py",
                      "/blocks/2026-12-hello-world/metadata.json", "/blocks/"):
-            with self.subTest(path):
-                self.assertEqual(self.status(path), 404)
+            # an encoded dot or slash must not reach what the plain address hides
+            for variant in {path, path.replace(".", "%2e"), path.replace(".", "%2E"), path[0] + path[1:].replace("/", "%2f")}:
+                with self.subTest(variant):
+                    self.assertEqual(self.status(variant), 404)
+
+    def test_only_listed_blocks_and_named_downloads_are_published(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, public = Path(tmp).resolve() / "repo", Path(tmp).resolve() / "public"
+            (root / "assets").mkdir(parents=True)
+            items = [{"id": "listed", "external": False, "link": "blocks/listed/data.csv"}]
+            (root / "blocks.json").write_text(json.dumps({"blocks": items}), encoding="utf-8")
+            for name in ("index.html", "notes.md", "assets/style.css", "assets/todo.txt"):
+                (root / name).touch()
+            for name in ("listed", "hidden"):
+                folder = root / "blocks" / name
+                (folder / "_drafts").mkdir(parents=True)
+                (folder / "metadata.json").write_text('{"downloads": ["guide.md"]}', encoding="utf-8")
+                for file in ("index.html", "photo.JPG", "guide.md", "data.csv", "notes.md", "private.py", ".env", "_drafts/a.html"):
+                    (folder / file).touch()
+            serve = sys.modules["serve"]
+            serve.publish(root, public)
+            published = {p.relative_to(public).as_posix() for p in public.rglob("*") if p.is_file()}
+            self.assertEqual(published, {"index.html", "blocks.json", "assets/style.css", "blocks/listed/index.html",
+                                         "blocks/listed/photo.JPG", "blocks/listed/guide.md", "blocks/listed/data.csv"})
+            (root / "blocks/listed/metadata.json").write_text('{"downloads": ["../../notes.md"]}', encoding="utf-8")
+            with self.assertRaises(ValueError):
+                serve.publish(root, public)
 
 
 if __name__ == "__main__":
